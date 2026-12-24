@@ -24,7 +24,7 @@ A separate Android 14 virtual-device control project. This repository is indepen
 
 ## API
 
-All API routes except `/health` and the static dashboard require the `X-API-Token` header.
+All device/control routes require the `X-API-Token` header. `/health`, the static dashboard, and FastAPI documentation routes are public.
 
 - `GET /health` — backend health
 - `GET /devices` — ADB-connected devices
