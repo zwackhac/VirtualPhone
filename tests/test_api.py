@@ -38,6 +38,7 @@ def test_devices_accepts_session_cookie(monkeypatch):
 
 def test_devices_accepts_api_header(monkeypatch):
     monkeypatch.setattr(main, "API_TOKEN", "test-secret")
+    monkeypatch.setattr(main, "adb", lambda *a, **k: CompletedProcess(a, 0, b"List of devices attached\n", b""))
     response = new_client().get("/devices", headers={"X-API-Token": "test-secret"})
     assert response.status_code == 200
 
