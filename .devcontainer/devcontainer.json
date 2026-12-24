@@ -1,13 +1,13 @@
 {
-  "name": "ASTRA VirtualPhone",
+  "name": "ASTRA VirtualPhone V2",
   "dockerComposeFile": "../docker-compose.yml",
   "service": "api",
   "workspaceFolder": "/workspaces/VirtualPhone",
   "forwardPorts": [8000],
   "portsAttributes": {
     "8000": {
-      "label": "ASTRA VirtualPhone API",
-      "onAutoForward": "notify",
+      "label": "ASTRA VirtualPhone V2",
+      "onAutoForward": "openBrowser",
       "visibility": "private"
     }
   }
