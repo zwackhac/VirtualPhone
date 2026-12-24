@@ -40,3 +40,9 @@ def test_key_is_allowlisted(monkeypatch):
 
 def test_dashboard_is_served():
     assert "ASTRA VirtualPhone" in client.get("/").text
+
+
+def test_text_rejects_shell_metacharacters(monkeypatch):
+    auth(monkeypatch)
+    response = client.post("/control/text", json={"text": "hello;reboot"}, headers={"X-API-Token": "test-secret"})
+    assert response.status_code == 422
