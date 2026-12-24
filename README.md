@@ -1,46 +1,46 @@
-# ASTRA VirtualPhone
+# ASTRA VirtualPhone V2
 
-A separate Android 14 virtual-device control project. This repository is independent of McDroid.
+ASTRA is a separate Android-device dashboard project. It is independent of McDroid.
 
-## Current status
+## V2 mobile experience
 
-- [x] FastAPI control backend and ADB device discovery
-- [x] APK installation and screenshot endpoints
-- [x] Browser dashboard with screen refresh, tap/swipe, key and text controls
-- [x] Automated API tests and GitHub Actions CI workflow
-- [ ] Android 14 emulator runtime provisioning
-- [ ] End-to-end test against a real Android 14 emulator
+- Opens the dashboard without asking the user to copy an API token.
+- Creates a random server-side token automatically and gives the browser a short-lived HttpOnly, same-origin session cookie.
+- Automatically checks ADB and connected Android devices.
+- Mobile-friendly screen, touch/swipe controls, key controls, text input, and APK upload.
+- Keeps the API token out of the page and browser JavaScript.
 
-**Important:** The API backend does not itself provide an Android emulator. It controls an Android device/emulator exposed through ADB. GitHub Codespaces does not guarantee KVM/nested-virtualization support, so the Android 14 emulator should run on a separate Linux VM with KVM. See [the emulator runtime guide](docs/emulator-runtime.md).
+## Security requirement
 
-## Run the API in Codespaces
+**Keep the GitHub Codespaces forwarded port Private.** The automatic browser-session bootstrap relies on the Codespaces private-port access gate. Do not change the forwarded port to Public or expose the service directly to the internet. The session cookie expires after 12 hours. An optional strong `API_TOKEN` environment variable can still be supplied for external API clients.
 
-1. Open this repository in a GitHub Codespace.
-2. Copy `.env.example` to `.env` and set a long random `API_TOKEN`.
-3. Run `docker compose up --build`.
-4. Keep forwarded port 8000 **Private**.
-5. Open the forwarded port root URL for the dashboard, or `/docs` for API documentation.
-6. Enter the API token in the dashboard. The page keeps it in memory only.
+## Run in Codespaces
+
+1. Open this branch in a GitHub Codespace.
+2. Wait for the API container to start.
+3. Open the forwarded port 8000. Keep its visibility set to **Private**.
+4. The dashboard creates its browser session automatically; no token copy/paste is needed.
+
+If port 8000 is already occupied by an older server, stop the older process/container or rebuild/restart the Codespace container so the V2 code is loaded. Do not start a second Uvicorn process on the same port.
+
+## Current runtime limitation
+
+V2 automates the dashboard session and ADB discovery. It does **not** create an Android 14 emulator by itself. An authorized Android device or an Android emulator reachable by ADB is still required. Codespaces does not guarantee nested virtualization/KVM, so a cloud Android emulator host may still be needed. Never expose ADB port 5037 publicly.
 
 ## API
 
-All device/control routes require the `X-API-Token` header. `/health`, the static dashboard, and FastAPI documentation routes are public.
-
-- `GET /health` — backend health
+- `GET /health` — health status
+- `POST /session` — creates a 12-hour HttpOnly browser session cookie
 - `GET /devices` — ADB-connected devices
-- `POST /install` — upload and install an APK (multipart field: `file`)
-- `GET /screenshot` — capture a connected device's screen as PNG
-- `POST /control/tap` — tap screen coordinates
-- `POST /control/swipe` — swipe between coordinates
-- `POST /control/key` — send an allowlisted key
-- `POST /control/text` — type a limited safe character set
+- `POST /install` — upload and install an APK
+- `GET /screenshot` — capture the connected device screen
+- `POST /control/tap`, `/control/swipe`, `/control/key`, `/control/text` — restricted device controls
 
-The API intentionally does not expose an unrestricted shell endpoint. Touch coordinates are bounded, keys are allowlisted, and typed text rejects shell metacharacters.
+The API does not expose an arbitrary shell endpoint. Touch coordinates are bounded, keys are allowlisted, and text rejects shell metacharacters.
 
 ## Tests
 
-Run locally with `pip install -r requirements.txt` followed by `pytest -q`. GitHub Actions runs the test suite on pushes and pull requests.
-
-## ADB connection
-
-Set `ADB_SERVER_SOCKET` to the private reachable ADB server socket if your emulator host exposes one (for example, `tcp:adb-host.internal:5037`). Never expose an unauthenticated ADB port to the public internet. See [docs/emulator-runtime.md](docs/emulator-runtime.md).
+```bash
+pip install -r requirements.txt
+pytest -q
+```
