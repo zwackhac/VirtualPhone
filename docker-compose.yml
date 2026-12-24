@@ -3,13 +3,10 @@ services:
     build: .
     container_name: astra-virtualphone-api
     restart: unless-stopped
-    env_file:
-      - .env
+    environment:
+      API_TOKEN: ${API_TOKEN:-}
+      ADB_SERVER_SOCKET: ${ADB_SERVER_SOCKET:-}
     ports:
       - "8000:8000"
-    volumes:
-      - uploads:/app/uploads
     security_opt:
       - no-new-privileges:true
-volumes:
-  uploads:
