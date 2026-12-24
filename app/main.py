@@ -1,4 +1,5 @@
 import os
+import re
 import secrets
 import subprocess
 import tempfile
@@ -65,11 +66,7 @@ def adb(*args: str, timeout: int = 30) -> subprocess.CompletedProcess:
 def connected_devices() -> list[str]:
     result = adb("devices")
     lines = result.stdout.decode(errors="replace").splitlines()[1:]
-    return [
-        line.split()[0]
-        for line in lines
-        if len(line.split()) >= 2 and line.split()[1] == "device"
-    ]
+    return [line.split()[0] for line in lines if len(line.split()) >= 2 and line.split()[1] == "device"]
 
 
 def selected_device(device_id: str | None = None) -> str:
@@ -103,11 +100,7 @@ def devices(x_api_token: str | None = Header(default=None)):
 
 
 @app.post("/install")
-async def install_apk(
-    file: UploadFile = File(...),
-    device_id: str | None = Query(default=None),
-    x_api_token: str | None = Header(default=None),
-):
+async def install_apk(file: UploadFile = File(...), device_id: str | None = Query(default=None), x_api_token: str | None = Header(default=None)):
     require_token(x_api_token)
     if not file.filename or not file.filename.lower().endswith(".apk"):
         raise HTTPException(status_code=400, detail="Upload an .apk file")
@@ -129,10 +122,7 @@ async def install_apk(
 
 
 @app.get("/screenshot")
-def screenshot(
-    device_id: str | None = Query(default=None),
-    x_api_token: str | None = Header(default=None),
-):
+def screenshot(device_id: str | None = Query(default=None), x_api_token: str | None = Header(default=None)):
     require_token(x_api_token)
     device = selected_device(device_id)
     result = adb("-s", device, "exec-out", "screencap", "-p", timeout=30)
@@ -161,15 +151,7 @@ def control_swipe(request: SwipeRequest, device_id: str | None = Query(default=N
 def control_key(request: KeyRequest, device_id: str | None = Query(default=None), x_api_token: str | None = Header(default=None)):
     require_token(x_api_token)
     device = selected_device(device_id)
-    keycodes = {
-        "HOME": "KEYCODE_HOME",
-        "BACK": "KEYCODE_BACK",
-        "ENTER": "KEYCODE_ENTER",
-        "MENU": "KEYCODE_MENU",
-        "POWER": "KEYCODE_POWER",
-        "VOLUME_UP": "KEYCODE_VOLUME_UP",
-        "VOLUME_DOWN": "KEYCODE_VOLUME_DOWN",
-    }
+    keycodes = {"HOME": "KEYCODE_HOME", "BACK": "KEYCODE_BACK", "ENTER": "KEYCODE_ENTER", "MENU": "KEYCODE_MENU", "POWER": "KEYCODE_POWER", "VOLUME_UP": "KEYCODE_VOLUME_UP", "VOLUME_DOWN": "KEYCODE_VOLUME_DOWN"}
     adb("-s", device, "shell", "input", "keyevent", keycodes[request.key])
     return {"device": device, "action": "key", "key": request.key}
 
@@ -177,8 +159,9 @@ def control_key(request: KeyRequest, device_id: str | None = Query(default=None)
 @app.post("/control/text")
 def control_text(request: TextRequest, device_id: str | None = Query(default=None), x_api_token: str | None = Header(default=None)):
     require_token(x_api_token)
+    if not re.fullmatch(r"[A-Za-z0-9 .,!?@#_+\-]*", request.text):
+        raise HTTPException(status_code=422, detail="Text contains unsupported characters")
     device = selected_device(device_id)
-    # Encode characters that have special meaning to Android's input command.
-    encoded = request.text.replace("%", "%25").replace(" ", "%s").replace("&", "%26").replace("<", "%3C").replace(">", "%3E")
+    encoded = request.text.replace(" ", "%s")
     adb("-s", device, "shell", "input", "text", encoded)
     return {"device": device, "action": "text", "characters": len(request.text)}
