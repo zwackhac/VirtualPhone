@@ -1,1 +1,60 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ASTRA VirtualPhone</title><style>body{font:15px system-ui;background:#0b1020;color:#e8ecf8;max-width:1050px;margin:auto;padding:20px}.panel{background:#151d32;border:1px solid #293653;border-radius:14px;padding:16px;margin:14px 0}.bar{display:flex;gap:8px;flex-wrap:wrap}input,button,select{padding:10px;border-radius:8px;background:#101a2d;color:white;border:1px solid #43516c}input{flex:1}button{cursor:pointer}#screen{display:block;max-width:100%;max-height:70vh;margin:12px auto;touch-action:none}#status{color:#9ed8b0;min-height:20px}.muted{color:#9ba8c5;font-size:13px}</style></head><body><h1>ASTRA VirtualPhone</h1><p class="muted">Android device dashboard · API 0.2</p><section class="panel"><div class="bar"><input id="token" type="password" placeholder="API token"><button id="connect">Connect</button><button id="refresh">Refresh</button></div><p id="status">Enter your API token. It stays in page memory only.</p><select id="device"><option value="">First connected device</option></select></section><div class="panel"><h2>Live screen</h2><p class="muted">Tap the image or drag to swipe. Auto-refreshes every 2 seconds.</p><img id="screen" alt="Android screen appears here"></div><section class="panel"><h2>Controls</h2><div class="bar"><button data-key="HOME">Home</button><button data-key="BACK">Back</button><button data-key="ENTER">Enter</button><button data-key="MENU">Menu</button><button data-key="POWER">Power</button><button data-key="VOLUME_UP">Vol +</button><button data-key="VOLUME_DOWN">Vol −</button></div><h3>Send text</h3><div class="bar"><input id="text" maxlength="256" placeholder="Text to type"><button id="sendText">Send</button></div><h3>Install APK</h3><div class="bar"><input id="apk" type="file" accept=".apk"><button id="install">Install APK</button></div><p class="muted">Only fixed touch, swipe, key, text, screenshot and APK-install actions are exposed. No arbitrary shell endpoint.</p></section><script>const $=id=>document.getElementById(id);let token="",timer=null,down=null;function say(s){$("status").textContent=s}function hdr(){return {"X-API-Token":token}}function query(){return $("device").value?"?device_id="+encodeURIComponent($("device").value):""}async function req(path,opt={}){const r=await fetch(path+query(),{...opt,headers:{...hdr(),...(opt.headers||{})}});if(!r.ok)throw Error((await r.text()).slice(0,180));return r}async function refresh(){if(!token)return;try{const r=await req("/screenshot");const b=await r.blob();if($("screen").dataset.url)URL.revokeObjectURL($("screen").dataset.url);const u=URL.createObjectURL(b);$("screen").src=u;$("screen").dataset.url=u}catch(e){say(e.message)}}async function connect(){token=$("token").value.trim();if(!token)return say("Enter the API token.");try{const r=await fetch("/devices",{headers:hdr()});if(!r.ok)throw Error((await r.text()).slice(0,180));const d=await r.json();const s=$("device");s.innerHTML="<option value=\"\">First connected device</option>";d.devices.forEach(line=>{const id=line.trim().split(/\s+/)[0];if(id){const o=document.createElement("option");o.value=id;o.textContent=line;s.append(o)}});say(d.devices.length+" device row(s) found.");await refresh();clearInterval(timer);timer=setInterval(refresh,2000)}catch(e){token="";say("Connect failed: "+e.message)}}$("connect").onclick=connect;$("refresh").onclick=refresh;$("device").onchange=refresh;$("screen").onpointerdown=e=>{const r=e.currentTarget.getBoundingClientRect();down={x:Math.round((e.clientX-r.left)*e.currentTarget.naturalWidth/r.width),y:Math.round((e.clientY-r.top)*e.currentTarget.naturalHeight/r.height),t:Date.now()};e.currentTarget.setPointerCapture(e.pointerId)};$("screen").onpointerup=async e=>{if(!down)return;const r=e.currentTarget.getBoundingClientRect(),x=Math.round((e.clientX-r.left)*e.currentTarget.naturalWidth/r.width),y=Math.round((e.clientY-r.top)*e.currentTarget.naturalHeight/r.height);try{if(Math.abs(x-down.x)+Math.abs(y-down.y)>12)await req("/control/swipe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({x1:down.x,y1:down.y,x2:x,y2:y,duration_ms:300})});else await req("/control/tap",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({x,y})});say("Control sent.");setTimeout(refresh,250)}catch(err){say(err.message)}down=null};document.querySelectorAll("[data-key]").forEach(b=>b.onclick=async()=>{try{await req("/control/key",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:b.dataset.key})});say("Key sent.");setTimeout(refresh,250)}catch(e){say(e.message)}});$("sendText").onclick=async()=>{try{await req("/control/text",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:$("text").value})});$("text").value="";say("Text sent.");setTimeout(refresh,250)}catch(e){say(e.message)}};$("install").onclick=async()=>{const f=$("apk").files[0];if(!f)return say("Choose an APK first.");const fd=new FormData();fd.append("file",f);try{const r=await req("/install",{method:"POST",body:fd});say("Install: "+JSON.stringify(await r.json()))}catch(e){say("Install failed: "+e.message)}}</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1020"><title>ASTRA VirtualPhone</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{font:15px system-ui;background:#0b1020;color:#e8ecf8;max-width:920px;margin:auto;padding:16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}.pill{font-size:12px;padding:6px 10px;border-radius:99px;background:#263653;color:#b9d5ff}
+.panel{background:#151d32;border:1px solid #293653;border-radius:14px;padding:16px;margin:14px 0}.bar{display:flex;gap:8px;flex-wrap:wrap}
+button,select,input{font:inherit;padding:11px;border-radius:9px;background:#101a2d;color:white;border:1px solid #43516c}
+button{cursor:pointer;touch-action:manipulation}button:disabled{opacity:.45}#status{min-height:24px;color:#a9d8b5}
+#screen{display:block;width:auto;max-width:100%;max-height:65vh;object-fit:contain;margin:12px auto;touch-action:none;border-radius:8px}
+.muted{color:#9ba8c5;font-size:13px}.wide{width:100%}.primary{background:#284d83;border-color:#426ca6}
+@media(max-width:560px){body{padding:10px}.panel{padding:13px}button{flex:1;min-width:64px}header h1{font-size:22px}}
+</style></head>
+<body>
+<header><h1>ASTRA VirtualPhone</h1><span class="pill" id="connection">Starting…</span></header>
+<p class="muted">Mobile-first Android device dashboard · V2</p>
+<section class="panel">
+ <div class="bar"><button class="primary" id="connect">Reconnect</button><button id="refresh">Refresh device</button></div>
+ <p id="status" aria-live="polite">Creating a secure browser session…</p>
+ <select id="device" class="wide"><option value="">Automatic device selection</option></select>
+</section>
+<section class="panel"><h2>Live screen</h2><p class="muted">Tap the screen or drag to swipe. Refreshes automatically when connected.</p><img id="screen" alt="Android screen will appear when a device is connected"></section>
+<section class="panel"><h2>Controls</h2>
+ <div class="bar"><button data-key="HOME">Home</button><button data-key="BACK">Back</button><button data-key="ENTER">Enter</button><button data-key="MENU">Menu</button><button data-key="POWER">Power</button><button data-key="VOLUME_UP">Vol +</button><button data-key="VOLUME_DOWN">Vol −</button></div>
+ <h3>Send text</h3><div class="bar"><input id="text" class="wide" maxlength="256" placeholder="Text to type"><button id="sendText">Send</button></div>
+ <h3>Install APK</h3><div class="bar"><input id="apk" class="wide" type="file" accept=".apk"><button id="install">Install</button></div>
+ <p class="muted">No API token copying. Keep this Codespaces port Private. Android controls become active when an authorized ADB device is connected.</p>
+</section>
+<script>
+const $=id=>document.getElementById(id);let timer=null,down=null,sessionReady=false;
+function say(s){$("status").textContent=s}
+function query(){return $("device").value?"?device_id="+encodeURIComponent($("device").value):""}
+async function req(path,opt={}){const r=await fetch(path+query(),{credentials:"same-origin",cache:"no-store",...opt});if(!r.ok){let msg="HTTP "+r.status;try{msg=(await r.json()).detail||msg}catch{}throw Error(msg)}return r}
+async function connect(){
+ $("connection").textContent="Connecting…";say("Setting up secure session…");
+ try{await fetch("/session",{method:"POST",credentials:"same-origin",cache:"no-store"}).then(async r=>{if(!r.ok)throw Error("Could not create browser session")});sessionReady=true;$("connection").textContent="Session ready";await loadDevices()}
+ catch(e){$("connection").textContent="Offline";say(e.message)}
+}
+async function loadDevices(){
+ if(!sessionReady)return;
+ try{
+  const d=await (await req("/devices")).json(),s=$("device"),previous=s.value;
+  s.innerHTML='<option value="">Automatic device selection</option>';
+  d.ready.forEach(id=>{const o=document.createElement("option");o.value=id;o.textContent=id;s.append(o)});
+  if(d.ready.includes(previous))s.value=previous;
+  if(d.ready.length){$("connection").textContent="Android connected";say(d.ready.length+" Android device(s) ready.");await refreshScreen();clearInterval(timer);timer=setInterval(refreshScreen,2500)}
+  else{$("connection").textContent="Waiting for Android";say("ADB is ready, but no authorized Android device is connected yet.");$("screen").removeAttribute("src");clearInterval(timer)}
+ }catch(e){$("connection").textContent="Runtime not ready";say(e.message+" — the dashboard is running; Android runtime/ADB still needs setup.");clearInterval(timer)}
+}
+async function refreshScreen(){try{const r=await req("/screenshot");const b=await r.blob(),u=URL.createObjectURL(b),img=$("screen"),old=img.dataset.url;img.src=u;img.dataset.url=u;if(old)URL.revokeObjectURL(old)}catch(e){say(e.message)}}
+$("connect").onclick=connect;$("refresh").onclick=loadDevices;$("device").onchange=refreshScreen;
+$("screen").onpointerdown=e=>{if(!$("screen").naturalWidth)return;const r=e.currentTarget.getBoundingClientRect();down={x:Math.round((e.clientX-r.left)*e.currentTarget.naturalWidth/r.width),y:Math.round((e.clientY-r.top)*e.currentTarget.naturalHeight/r.height)};e.currentTarget.setPointerCapture(e.pointerId)};
+$("screen").onpointerup=async e=>{if(!down)return;const r=e.currentTarget.getBoundingClientRect(),x=Math.round((e.clientX-r.left)*e.currentTarget.naturalWidth/r.width),y=Math.round((e.clientY-r.top)*e.currentTarget.naturalHeight/r.height);try{const swipe=Math.abs(x-down.x)+Math.abs(y-down.y)>12;await req(swipe?"/control/swipe":"/control/tap",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(swipe?{x1:down.x,y1:down.y,x2:x,y2:y,duration_ms:300}:{x,y})});setTimeout(refreshScreen,250)}catch(err){say(err.message)}down=null};
+document.querySelectorAll("[data-key]").forEach(b=>b.onclick=async()=>{try{await req("/control/key",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:b.dataset.key})});setTimeout(refreshScreen,250)}catch(e){say(e.message)}});
+$("sendText").onclick=async()=>{try{await req("/control/text",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:$("text").value})});$("text").value="";say("Text sent.");setTimeout(refreshScreen,250)}catch(e){say(e.message)}};
+$("install").onclick=async()=>{const f=$("apk").files[0];if(!f)return say("Choose an APK first.");const fd=new FormData();fd.append("file",f);try{const r=await req("/install",{method:"POST",body:fd});say("Install: "+JSON.stringify(await r.json()))}catch(e){say("Install failed: "+e.message)}};
+connect();
+</script></body></html>
